@@ -25,6 +25,8 @@ Requires Docker Engine and Python 3 (developed on 3.10). If your user is not in 
    pip install -r requirements.txt
    ```
 
+   If creating the virtual environment fails with an `ensurepip` error, install the venv package that the error message names, then run the command again.
+
 2. Create your private settings file from the template and set a strong password in it. `.env` is ignored by Git and must never be committed:
 
    ```bash
