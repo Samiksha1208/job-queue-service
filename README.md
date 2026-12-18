@@ -52,3 +52,4 @@ Notes:
 - The settings in `.env` are applied only the first time the volume is empty. Changing the password later does not change an existing database.
 - Removing the container keeps the data. Running `docker volume rm jobqueue_pgdata` deletes the database permanently.
 - To use the variables from `.env` in your shell: `set -a; . ./.env; set +a`
+- After a reboot the container is stopped. Start the existing container with `docker start jobqueue-db`. Do not run `docker run` again, because the name is already taken.
