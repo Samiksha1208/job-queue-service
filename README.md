@@ -12,3 +12,43 @@ Work in progress. Setup only, no application code yet.
 
 ## Planned tech
 Python, FastAPI, PostgreSQL, Redis, Docker.
+
+## Local database (development)
+
+Requires Docker Engine and Python 3 (developed on 3.10). If your user is not in the `docker` group, put `sudo` before each `docker` command.
+
+1. Create the virtual environment and install the dependencies:
+
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+
+2. Create your private settings file from the template and set a strong password in it. `.env` is ignored by Git and must never be committed:
+
+   ```bash
+   cp .env.example .env
+   chmod 600 .env
+   ```
+
+3. Start PostgreSQL. The port is published on `127.0.0.1` only, so the database is reachable from this machine and not from the network. Data is kept in the named volume `jobqueue_pgdata`:
+
+   ```bash
+   docker run -d --name jobqueue-db \
+     --env-file .env \
+     -p 127.0.0.1:5432:5432 \
+     -v jobqueue_pgdata:/var/lib/postgresql \
+     postgres:18
+   ```
+
+4. Check that it accepts connections:
+
+   ```bash
+   docker exec jobqueue-db pg_isready -U jobqueue -d jobqueue
+   ```
+
+Notes:
+- The settings in `.env` are applied only the first time the volume is empty. Changing the password later does not change an existing database.
+- Removing the container keeps the data. Running `docker volume rm jobqueue_pgdata` deletes the database permanently.
+- To use the variables from `.env` in your shell: `set -a; . ./.env; set +a`
