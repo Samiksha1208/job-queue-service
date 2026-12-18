@@ -17,3 +17,6 @@ venv/
 *.log
 .idea/
 .vscode/
+
+# local scratch scripts
+scratch/
