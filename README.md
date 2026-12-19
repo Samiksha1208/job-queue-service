@@ -50,6 +50,8 @@ Requires Docker Engine and Python 3 (developed on 3.10). If your user is not in 
    docker exec jobqueue-db pg_isready -U jobqueue -d jobqueue
    ```
 
+   Right after starting the container, this may print "no response" for a moment while PostgreSQL starts. Wait a few seconds and run it again.
+
 Notes:
 - The settings in `.env` are applied only the first time the volume is empty. Changing the password later does not change an existing database.
 - Removing the container keeps the data. Running `docker volume rm jobqueue_pgdata` deletes the database permanently.
