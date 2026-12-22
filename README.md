@@ -76,3 +76,13 @@ curl -i http://127.0.0.1:8000/health
 ```
 
 Expect `200 OK` and `{"status":"ok"}`. The generated API docs are at http://127.0.0.1:8000/docs. Press Ctrl+C to stop the server.
+
+## Run the tests
+
+From the project folder, with the virtual environment activated:
+
+```bash
+python -m pytest
+```
+
+No running server or database is needed.
