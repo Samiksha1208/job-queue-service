@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. Setup only, no application code yet.
+Work in progress. The API currently has one endpoint, `GET /health`. Job submission and workers are not built yet.
 
 ## Planned design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -57,3 +57,22 @@ Notes:
 - Removing the container keeps the data. Running `docker volume rm jobqueue_pgdata` deletes the database permanently.
 - To use the variables from `.env` in your shell: `set -a; . ./.env; set +a`
 - After a reboot the container is stopped. Start the existing container with `docker start jobqueue-db`. Do not run `docker run` again, because the name is already taken.
+
+## Run the API
+
+The database is not needed yet. First create the virtual environment and install the dependencies (step 1 of the local database section).
+
+From the project folder, start the development server:
+
+```bash
+source .venv/bin/activate
+fastapi dev jobqueue/api/main.py
+```
+
+In a second terminal, check that it responds:
+
+```bash
+curl -i http://127.0.0.1:8000/health
+```
+
+Expect `200 OK` and `{"status":"ok"}`. The generated API docs are at http://127.0.0.1:8000/docs. Press Ctrl+C to stop the server.
