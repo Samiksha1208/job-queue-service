@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-app = FastAPI()
+app = FastAPI(title="Job Queue Service", version="0.1.0")
 jobs = {}
 job_ids = count(1)
 
