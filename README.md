@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health` and `POST /jobs`. `POST /jobs` validates a job request and returns it, but does not store or run it yet. Workers are not built yet.
+Work in progress. The API has `GET /health`, `POST /jobs` and `GET /jobs/{id}`. Jobs are kept in memory, so they are lost on restart, and nothing runs them yet.
 
 ## Planned design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -77,13 +77,21 @@ curl -i http://127.0.0.1:8000/health
 
 Expect `200 OK` and `{"status":"ok"}`. The generated API docs are at http://127.0.0.1:8000/docs. Press Ctrl+C to stop the server.
 
-To check request validation, send a job request while the server is running:
+To create a job, send a request while the server is running:
 
 ```bash
 curl -i -X POST http://127.0.0.1:8000/jobs -H "Content-Type: application/json" -d '{"kind":"sleep","seconds":5}'
 ```
 
-`kind` must be `sleep` or `fail`. `seconds` is optional (default 1) and must be from 0 to 60. Invalid input returns `422`.
+`kind` must be `sleep` or `fail`. `seconds` is optional (default 1) and must be from 0 to 60. Invalid input returns `422`. Success returns `201` with the job and its `id`.
+
+To fetch a job, use its `id`. For example, for job 1:
+
+```bash
+curl -i http://127.0.0.1:8000/jobs/1
+```
+
+An unknown `id` returns `404`.
 
 ## Run the tests
 
