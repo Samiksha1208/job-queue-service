@@ -58,6 +58,18 @@ Notes:
 - To use the variables from `.env` in your shell: `set -a; . ./.env; set +a`
 - After a reboot the container is stopped. Start the existing container with `docker start jobqueue-db`. Do not run `docker run` again, because the name is already taken.
 
+## Database migrations
+
+With the database container running, the virtual environment active and
+dependencies installed (`pip install -r requirements.txt`), run:
+
+```bash
+set -a; . ./.env; set +a
+alembic upgrade head
+```
+
+Check the current revision with `alembic current`.
+
 ## Run the API
 
 The database is not needed yet. First create the virtual environment and install the dependencies (step 1 of the local database section).
