@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /jobs` and `GET /jobs/{id}`. Jobs are kept in memory, so they are lost on restart, and nothing runs them yet.
+Work in progress. The API has `GET /health`, `POST /jobs` and `GET /jobs/{id}`. Jobs are stored in PostgreSQL, so they survive an API restart. Nothing runs them yet, so they stay `queued`.
 
 ## Planned design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -55,13 +55,11 @@ Requires Docker Engine and Python 3 (developed on 3.10). If your user is not in 
 Notes:
 - The settings in `.env` are applied only the first time the volume is empty. Changing the password later does not change an existing database.
 - Removing the container keeps the data. Running `docker volume rm jobqueue_pgdata` deletes the database permanently.
-- To use the variables from `.env` in your shell: `set -a; . ./.env; set +a`
 - After a reboot the container is stopped. Start the existing container with `docker start jobqueue-db`. Do not run `docker run` again, because the name is already taken.
 
 ## Database migrations
 
-With the database container running, the virtual environment active and
-dependencies installed (`pip install -r requirements.txt`), run:
+With the database container running and the virtual environment active:
 
 ```bash
 set -a; . ./.env; set +a
@@ -72,12 +70,11 @@ Check the current revision with `alembic current`.
 
 ## Run the API
 
-The database is not needed yet. First create the virtual environment and install the dependencies (step 1 of the local database section).
-
-From the project folder, start the development server:
+The database must be running and migrated. From the project folder:
 
 ```bash
 source .venv/bin/activate
+set -a; . ./.env; set +a
 fastapi dev jobqueue/api/main.py
 ```
 
@@ -87,9 +84,9 @@ In a second terminal, check that it responds:
 curl -i http://127.0.0.1:8000/health
 ```
 
-Expect `200 OK` and `{"status":"ok"}`. The generated API docs are at http://127.0.0.1:8000/docs. Press Ctrl+C to stop the server.
+Expect `200 OK` and `{"status":"ok"}`. This does not check the database. The generated API docs are at http://127.0.0.1:8000/docs. Press Ctrl+C to stop the server.
 
-To create a job, send a request while the server is running:
+To create a job:
 
 ```bash
 curl -i -X POST http://127.0.0.1:8000/jobs -H "Content-Type: application/json" -d '{"kind":"sleep","seconds":5}'
@@ -107,10 +104,20 @@ An unknown `id` returns `404`.
 
 ## Run the tests
 
-From the project folder, with the virtual environment activated:
+The tests use a separate database, `jobqueue_test`, and **delete all jobs in it**. The database container must be running.
+
+Create the test database once:
 
 ```bash
+docker exec jobqueue-db psql -U jobqueue -d jobqueue -c "CREATE DATABASE jobqueue_test;"
+```
+
+Then, with the virtual environment active, apply the migrations and run the tests:
+
+```bash
+set -a; . ./.env; set +a
+POSTGRES_DB=jobqueue_test alembic upgrade head
 python -m pytest
 ```
 
-No running server or database is needed.
+Run the migration command again whenever a new migration is added. No running API server is needed.
