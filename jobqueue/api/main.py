@@ -1,17 +1,32 @@
 from typing import Literal
-
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
+from jobqueue.core.security import hash_password
 from jobqueue.db.connection import connect
 
 app = FastAPI(title="Job Queue Service", version="0.1.0")
 
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    errors = [
+        {"type": e["type"], "loc": e["loc"], "msg": e["msg"]}
+        for e in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 class JobRequest(BaseModel):
     kind: Literal["sleep", "fail"]
     seconds: int = Field(default=1, ge=0, le=60)
+
+
+class UserRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
 
 
 def to_response(row: dict) -> dict:
@@ -26,6 +41,21 @@ def to_response(row: dict) -> dict:
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.post("/users", status_code=201)
+def create_user(user: UserRequest):
+    password_hash = hash_password(user.password)
+    try:
+        with connect() as conn:
+            row = conn.execute(
+                "INSERT INTO users (email, password_hash) VALUES (%s, %s) "
+                "RETURNING id, email",
+                (user.email, password_hash),
+            ).fetchone()
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="Email already registered")
+    return row
 
 
 @app.post("/jobs", status_code=201)
