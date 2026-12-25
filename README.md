@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /jobs` and `GET /jobs/{id}`. Jobs are stored in PostgreSQL, so they survive an API restart. Nothing runs them yet, so they stay `queued`.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /jobs` and `GET /jobs/{id}`. Users can register, but there is no login yet, so the job endpoints are open. Users and jobs are stored in PostgreSQL. Nothing runs jobs yet, so they stay `queued`.
 
 ## Planned design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -86,6 +86,14 @@ curl -i http://127.0.0.1:8000/health
 
 Expect `200 OK` and `{"status":"ok"}`. This does not check the database. The generated API docs are at http://127.0.0.1:8000/docs. Press Ctrl+C to stop the server.
 
+To register a user:
+
+```
+curl -i -X POST http://127.0.0.1:8000/users -H "Content-Type: application/json" -d '{"email":"sam@example.com","password":"choose-your-own"}'
+```
+
+The password must be 8 to 128 characters and is stored only as an Argon2 hash. Success returns `201` with the `id` and `email`. A taken email (ignoring case) returns `409`, and invalid input returns `422`. Validation errors do not repeat the submitted values.
+
 To create a job:
 
 ```bash
@@ -104,7 +112,7 @@ An unknown `id` returns `404`.
 
 ## Run the tests
 
-The tests use a separate database, `jobqueue_test`, and **delete all jobs in it**. The database container must be running.
+The tests use a separate database, `jobqueue_test`, and **delete all jobs and users in it**. The database container must be running.
 
 Create the test database once:
 
