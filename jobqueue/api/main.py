@@ -90,12 +90,12 @@ def read_current_user(user: Annotated[dict, Depends(get_current_user)]):
 
 
 @app.post("/jobs", status_code=201)
-def create_job(job: JobRequest):
+def create_job(job: JobRequest, user: Annotated[dict, Depends(get_current_user)]):
     with connect() as conn:
         row = conn.execute(
-            "INSERT INTO jobs (kind, payload) VALUES (%s, %s) "
+            "INSERT INTO jobs (kind, payload, user_id) VALUES (%s, %s, %s) "
             "RETURNING id, status, kind, payload",
-            (job.kind, Jsonb({"seconds": job.seconds})),
+            (job.kind, Jsonb({"seconds": job.seconds}), user["id"]),
         ).fetchone()
     return to_response(row)
 

@@ -3,6 +3,10 @@ from fastapi.testclient import TestClient
 
 from jobqueue.api.main import app
 
+@pytest.fixture(autouse=True)
+def logged_in(login_headers):
+    client.headers.update(login_headers("user@example.com"))
+
 client = TestClient(app)
 
 
