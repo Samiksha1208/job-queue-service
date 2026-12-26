@@ -34,6 +34,12 @@ Requires Docker Engine and Python 3 (developed on 3.10). If your user is not in 
    chmod 600 .env
    ```
 
+   Set `SECRET_KEY` in `.env` to your own random value. This command prints one:
+
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
 3. Start PostgreSQL. The port is published on `127.0.0.1` only, so the database is reachable from this machine and not from the network. Data is kept in the named volume `jobqueue_pgdata`:
 
    ```bash

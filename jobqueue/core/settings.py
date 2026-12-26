@@ -12,3 +12,7 @@ def database_url() -> URL:
         port=5432,
         database=os.environ["POSTGRES_DB"],
     )
+
+
+def secret_key() -> str:
+    return os.environ["SECRET_KEY"]
