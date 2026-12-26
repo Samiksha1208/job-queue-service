@@ -1,11 +1,11 @@
-from typing import Literal
-from fastapi import FastAPI, HTTPException, Request
+from typing import Annotated, Literal
+from fastapi import FastAPI, HTTPException, Request,Depends
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, EmailStr, Field
-
+from jobqueue.api.dependencies import get_current_user
 from jobqueue.core.security import (
     DUMMY_HASH,
     create_access_token,
@@ -82,6 +82,11 @@ def login(credentials: LoginRequest):
             headers={"WWW-Authenticate": "Bearer"},
         )
     return {"access_token": create_access_token(row["id"]), "token_type": "bearer"}
+
+
+@app.get("/users/me")
+def read_current_user(user: Annotated[dict, Depends(get_current_user)]):
+    return user
 
 
 @app.post("/jobs", status_code=201)

@@ -25,3 +25,13 @@ def create_access_token(user_id: int) -> str:
     return jwt.encode(
         {"sub": str(user_id), "exp": expires}, secret_key(), algorithm=ALGORITHM
     )
+
+
+def decode_access_token(token: str) -> int:
+    claims = jwt.decode(
+        token,
+        secret_key(),
+        algorithms=[ALGORITHM],
+        options={"require": ["exp", "sub"]},
+    )
+    return int(claims["sub"])
