@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /jobs` and `GET /jobs/{id}`. Users can register, but there is no login yet, so the job endpoints are open. Users and jobs are stored in PostgreSQL. Nothing runs jobs yet, so they stay `queued`.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs` and `GET /jobs/{id}`. Users can register and log in, but the job endpoints do not require a token yet. Users and jobs are stored in PostgreSQL. Nothing runs jobs yet, so they stay `queued`.
 
 ## Planned design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -36,9 +36,9 @@ Requires Docker Engine and Python 3 (developed on 3.10). If your user is not in 
 
    Set `SECRET_KEY` in `.env` to your own random value. This command prints one:
 
-```bash
-python3 -c "import secrets; print(secrets.token_hex(32))"
-```
+   ```bash
+   python3 -c "import secrets; print(secrets.token_hex(32))"
+   ```
 
 3. Start PostgreSQL. The port is published on `127.0.0.1` only, so the database is reachable from this machine and not from the network. Data is kept in the named volume `jobqueue_pgdata`:
 
@@ -99,6 +99,18 @@ curl -i -X POST http://127.0.0.1:8000/users -H "Content-Type: application/json" 
 ```
 
 The password must be 8 to 128 characters and is stored only as an Argon2 hash. Success returns `201` with the `id` and `email`. A taken email (ignoring case) returns `409`, and invalid input returns `422`. Validation errors do not repeat the submitted values.
+
+To log in (tokens last 30 minutes):
+
+```bash
+curl -i -X POST http://127.0.0.1:8000/login -H "Content-Type: application/json" -d '{"email":"sam@example.com","password":"choose-your-own"}'
+```
+
+A wrong email or password returns `401`. Success returns an `access_token`. Send it to see the current user, replacing `TOKEN`:
+
+```bash
+curl -i http://127.0.0.1:8000/users/me -H "Authorization: Bearer TOKEN"
+```
 
 To create a job:
 
