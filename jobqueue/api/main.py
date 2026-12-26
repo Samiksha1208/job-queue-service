@@ -1,12 +1,17 @@
-from typing import Literal
-from fastapi import FastAPI, HTTPException, Request
+from typing import Annotated, Literal
+from fastapi import FastAPI, HTTPException, Request,Depends
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, EmailStr, Field
-
-from jobqueue.core.security import hash_password
+from jobqueue.api.dependencies import get_current_user
+from jobqueue.core.security import (
+    DUMMY_HASH,
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 from jobqueue.db.connection import connect
 
 app = FastAPI(title="Job Queue Service", version="0.1.0")
@@ -28,6 +33,9 @@ class UserRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(max_length=128)
 
 def to_response(row: dict) -> dict:
     return {
@@ -56,6 +64,29 @@ def create_user(user: UserRequest):
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Email already registered")
     return row
+
+
+@app.post("/login")
+def login(credentials: LoginRequest):
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id, password_hash FROM users WHERE lower(email) = lower(%s)",
+            (credentials.email,),
+        ).fetchone()
+    stored_hash = row["password_hash"] if row else DUMMY_HASH
+    valid = verify_password(credentials.password, stored_hash)
+    if row is None or not valid:
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return {"access_token": create_access_token(row["id"]), "token_type": "bearer"}
+
+
+@app.get("/users/me")
+def read_current_user(user: Annotated[dict, Depends(get_current_user)]):
+    return user
 
 
 @app.post("/jobs", status_code=201)
