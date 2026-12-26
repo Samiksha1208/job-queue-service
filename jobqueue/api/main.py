@@ -90,23 +90,25 @@ def read_current_user(user: Annotated[dict, Depends(get_current_user)]):
 
 
 @app.post("/jobs", status_code=201)
-def create_job(job: JobRequest):
+def create_job(job: JobRequest, user: Annotated[dict, Depends(get_current_user)]):
     with connect() as conn:
         row = conn.execute(
-            "INSERT INTO jobs (kind, payload) VALUES (%s, %s) "
+            "INSERT INTO jobs (kind, payload, user_id) VALUES (%s, %s, %s) "
             "RETURNING id, status, kind, payload",
-            (job.kind, Jsonb({"seconds": job.seconds})),
+            (job.kind, Jsonb({"seconds": job.seconds}), user["id"]),
         ).fetchone()
     return to_response(row)
 
 
 @app.get("/jobs/{job_id}")
-def get_job(job_id: int):
+def get_job(job_id: int, user: Annotated[dict, Depends(get_current_user)]):
     with connect() as conn:
         row = conn.execute(
-            "SELECT id, status, kind, payload FROM jobs WHERE id = %s",
-            (job_id,),
+            "SELECT id, status, kind, payload FROM jobs "
+            "WHERE id = %s AND user_id = %s",
+            (job_id, user["id"]),
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
     return to_response(row)
+
