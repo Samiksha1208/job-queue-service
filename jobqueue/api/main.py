@@ -101,12 +101,14 @@ def create_job(job: JobRequest, user: Annotated[dict, Depends(get_current_user)]
 
 
 @app.get("/jobs/{job_id}")
-def get_job(job_id: int):
+def get_job(job_id: int, user: Annotated[dict, Depends(get_current_user)]):
     with connect() as conn:
         row = conn.execute(
-            "SELECT id, status, kind, payload FROM jobs WHERE id = %s",
-            (job_id,),
+            "SELECT id, status, kind, payload FROM jobs "
+            "WHERE id = %s AND user_id = %s",
+            (job_id, user["id"]),
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
     return to_response(row)
+
