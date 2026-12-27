@@ -74,6 +74,8 @@ alembic upgrade head
 
 Check the current revision with `alembic current`.
 
+Upgrading a database that already has jobs without an owner: run `alembic upgrade 0a39099fc2fa` first, set `user_id` on those jobs, then run `alembic upgrade head`. A new, empty database needs only `alembic upgrade head`.
+
 ## Run the API
 
 The database must be running and migrated. From the project folder:
