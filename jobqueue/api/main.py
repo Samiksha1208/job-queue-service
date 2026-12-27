@@ -1,5 +1,5 @@
 from typing import Annotated, Literal
-from fastapi import FastAPI, HTTPException, Request,Depends,Header
+from fastapi import FastAPI, HTTPException, Request,Depends,Header,Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.errors import UniqueViolation
@@ -117,6 +117,28 @@ def create_job(
                 detail="Idempotency-Key was already used with a different request",
             )
     return to_response(row)
+
+
+@app.get("/jobs")
+def list_jobs(
+    user: Annotated[dict, Depends(get_current_user)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[int | None, Query(ge=1)] = None,
+):
+    sql = "SELECT id, status, kind, payload FROM jobs WHERE user_id = %s "
+    params = [user["id"]]
+    if cursor is not None:
+        sql += "AND id < %s "
+        params.append(cursor)
+    sql += "ORDER BY id DESC LIMIT %s"
+    params.append(limit + 1)
+
+    with connect() as conn:
+        rows = conn.execute(sql, params).fetchall()
+
+    page = rows[:limit]
+    next_cursor = page[-1]["id"] if len(rows) > limit else None
+    return {"items": [to_response(row) for row in page], "next_cursor": next_cursor}
 
 
 @app.get("/jobs/{job_id}")
