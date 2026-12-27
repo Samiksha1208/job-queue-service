@@ -1,0 +1,13 @@
+from jobqueue.db.connection import connect
+
+
+def claim_next_job():
+    with connect() as conn:
+        return conn.execute(
+            "UPDATE jobs SET status = 'running', updated_at = now() "
+            "WHERE id = ("
+            "SELECT id FROM jobs WHERE status = 'queued' "
+            "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
+            ") "
+            "RETURNING id, kind, payload"
+        ).fetchone()
