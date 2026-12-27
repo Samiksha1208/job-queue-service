@@ -1,5 +1,5 @@
 from typing import Annotated, Literal
-from fastapi import FastAPI, HTTPException, Request,Depends
+from fastapi import FastAPI, HTTPException, Request,Depends,Header
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.errors import UniqueViolation
@@ -90,13 +90,32 @@ def read_current_user(user: Annotated[dict, Depends(get_current_user)]):
 
 
 @app.post("/jobs", status_code=201)
-def create_job(job: JobRequest, user: Annotated[dict, Depends(get_current_user)]):
-    with connect() as conn:
-        row = conn.execute(
-            "INSERT INTO jobs (kind, payload, user_id) VALUES (%s, %s, %s) "
-            "RETURNING id, status, kind, payload",
-            (job.kind, Jsonb({"seconds": job.seconds}), user["id"]),
-        ).fetchone()
+def create_job(
+    job: JobRequest,
+    user: Annotated[dict, Depends(get_current_user)],
+    idempotency_key: Annotated[str | None, Header(min_length=1, max_length=255)] = None,
+):
+    payload = {"seconds": job.seconds}
+    try:
+        with connect() as conn:
+            row = conn.execute(
+                "INSERT INTO jobs (kind, payload, user_id, idempotency_key) "
+                "VALUES (%s, %s, %s, %s) "
+                "RETURNING id, status, kind, payload",
+                (job.kind, Jsonb(payload), user["id"], idempotency_key),
+            ).fetchone()
+    except UniqueViolation:
+        with connect() as conn:
+            row = conn.execute(
+                "SELECT id, status, kind, payload FROM jobs "
+                "WHERE user_id = %s AND idempotency_key = %s",
+                (user["id"], idempotency_key),
+            ).fetchone()
+        if row["kind"] != job.kind or row["payload"] != payload:
+            raise HTTPException(
+                status_code=422,
+                detail="Idempotency-Key was already used with a different request",
+            )
     return to_response(row)
 
 
