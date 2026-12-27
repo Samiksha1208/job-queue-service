@@ -1,7 +1,8 @@
 import pytest
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
-
+import time
+from concurrent.futures import ThreadPoolExecutor
 from jobqueue.db.connection import connect
 from fastapi.testclient import TestClient
 
@@ -66,3 +67,25 @@ def test_too_long_key_is_rejected(login_headers):
     headers = login_headers("owner@example.com")
     response = submit(headers, "x" * 256, {"kind": "sleep"})
     assert response.status_code == 422
+
+def test_request_waits_for_uncommitted_insert(login_headers):
+    headers = login_headers("owner@example.com")
+    with connect() as conn:
+        user_id = conn.execute("SELECT id FROM users").fetchone()["id"]
+
+    first = connect()
+    try:
+        values = ("sleep", Jsonb({"seconds": 1}), user_id, "key-1")
+        first_id = first.execute(INSERT + " RETURNING id", values).fetchone()["id"]
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(submit, headers, "key-1", {"kind": "sleep"})
+            time.sleep(1)
+            was_waiting = not future.done()
+            first.commit()
+            response = future.result(timeout=10)
+    finally:
+        first.close()
+
+    assert was_waiting
+    assert response.status_code == 201
+    assert response.json()["id"] == first_id
