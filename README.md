@@ -124,6 +124,14 @@ curl -i -X POST http://127.0.0.1:8000/jobs -H "Authorization: Bearer TOKEN" -H "
 
 `kind` must be `sleep` or `fail`. `seconds` is optional (default 1) and must be from 0 to 60. Invalid input returns `422`. Success returns `201` with the job and its `id`.
 
+To make retries safe, send an `Idempotency-Key` header. Create a new random value (1 to 255 characters) for each job you intend to create, and reuse it on every retry of that job:
+
+```bash
+curl -i -X POST http://127.0.0.1:8000/jobs -H "Authorization: Bearer TOKEN" -H "Idempotency-Key: REPLACE-WITH-RANDOM-VALUE" -H "Content-Type: application/json" -d '{"kind":"sleep","seconds":5}'
+```
+
+Repeating a key with the same job returns the existing job with `201` and its current status. Reusing it for a different job returns `422`. The header is optional, keys are separate for each user, and a key lasts as long as its job.
+
 To fetch a job, use its `id`. For example, for job 1:
 
 ```bash
