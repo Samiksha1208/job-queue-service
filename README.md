@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. Nothing runs jobs yet, so they stay `queued`.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. Nothing runs jobs yet, so they stay `queued`.
 
 ## Planned design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -139,6 +139,14 @@ curl -i http://127.0.0.1:8000/jobs/1 -H "Authorization: Bearer TOKEN"
 ```
 
 An unknown `id`, or a job that belongs to another user, returns `404`.
+
+To list your jobs, newest first:
+
+```bash
+curl -i "http://127.0.0.1:8000/jobs?limit=20" -H "Authorization: Bearer TOKEN"
+```
+
+The response has `items` and `next_cursor`. To get the next page, repeat the request with `&cursor=` set to that value. When `next_cursor` is `null`, there are no more jobs. `limit` is optional (default 20) and must be from 1 to 100.
 
 ## Run the tests
 
