@@ -2,6 +2,9 @@ from fastapi.testclient import TestClient
 
 from jobqueue.api.main import app
 from jobqueue.db.connection import connect
+import pytest
+from psycopg.errors import NotNullViolation
+from psycopg.types.json import Jsonb
 
 client = TestClient(app)
 
@@ -43,3 +46,12 @@ def test_other_user_cannot_read_job(login_headers):
     response = client.get(f"/jobs/{job['id']}", headers=other)
     assert response.status_code == 404
     assert response.json() == {"detail": "Job not found"}
+
+
+def test_database_rejects_job_without_owner():
+    with pytest.raises(NotNullViolation):
+        with connect() as conn:
+            conn.execute(
+                "INSERT INTO jobs (kind, payload) VALUES (%s, %s)",
+                ("sleep", Jsonb({"seconds": 1})),
+            )
