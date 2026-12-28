@@ -3,9 +3,9 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. Nothing runs jobs yet, so they stay `queued`.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. Separate worker processes claim queued jobs and mark them `succeeded` or `failed`.
 
-## Planned design
+##  Design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
 - Separate worker processes claim and run the jobs.
 - Users check progress with GET /jobs/{id}.
@@ -147,6 +147,24 @@ curl -i "http://127.0.0.1:8000/jobs?limit=20" -H "Authorization: Bearer TOKEN"
 ```
 
 The response has `items` and `next_cursor`. To get the next page, repeat the request with `&cursor=` set to that value. When `next_cursor` is `null`, there are no more jobs. `limit` is optional (default 20) and must be from 1 to 100.
+
+## Run a worker
+
+With the database running and `.env` loaded, start a worker from the project folder:
+
+```bash
+python -m jobqueue.worker.main
+```
+
+A worker claims the oldest queued job, marks it `running`, runs it, and marks it `succeeded` or `failed`. You can run several workers at once. `FOR UPDATE SKIP LOCKED` stops two of them from claiming the same queued job.
+
+On Ctrl+C or `SIGTERM`, a worker finishes its current job and then exits.
+
+Current limitations:
+
+- If a worker is killed or crashes during a job, the job stays `running`.
+- Failed jobs are not retried, and the failure reason is not stored.
+- There is no handling for database outages.
 
 ## Run the tests
 
