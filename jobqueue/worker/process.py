@@ -1,3 +1,4 @@
+import os
 import time
 
 from jobqueue.db.connection import connect
@@ -23,6 +24,7 @@ def process_next_job():
     job = claim_next_job()
     if job is None:
         return False
+    print(f"worker {os.getpid()} claimed job {job['id']}", flush=True)
     try:
         execute(job["kind"], job["payload"])
     except Exception:
