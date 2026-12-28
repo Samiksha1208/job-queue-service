@@ -1,0 +1,30 @@
+import signal
+import time
+
+from jobqueue.worker.process import process_next_job
+
+stopping = False
+
+
+def request_stop(signum, frame):
+    global stopping
+    stopping = True
+    print("Stop requested; will exit after any current job", flush=True)
+
+
+def run(should_stop, idle_seconds=1.0):
+    while not should_stop():
+        if not process_next_job():
+            time.sleep(idle_seconds)
+
+
+def main():
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    print("Worker started", flush=True)
+    run(lambda: stopping)
+    print("Worker stopped", flush=True)
+
+
+if __name__ == "__main__":
+    main()
