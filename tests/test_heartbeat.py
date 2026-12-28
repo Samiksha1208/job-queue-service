@@ -1,10 +1,11 @@
 import time
 from uuid import uuid4
-from jobqueue.worker import process
+
 from fastapi.testclient import TestClient
 
 from jobqueue.api.main import app
 from jobqueue.db.connection import connect
+from jobqueue.worker import process
 from jobqueue.worker.claim import claim_next_job
 from jobqueue.worker.heartbeat import keep_alive, send_heartbeat
 
@@ -58,7 +59,6 @@ def test_keep_alive_beats_while_the_block_runs(login_headers):
         while not is_fresh(job["id"]) and time.monotonic() < deadline:
             time.sleep(0.05)
         assert is_fresh(job["id"])
-
 
 
 def test_worker_heartbeats_while_the_job_runs(login_headers, monkeypatch):

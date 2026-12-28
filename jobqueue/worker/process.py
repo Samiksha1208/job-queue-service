@@ -1,10 +1,11 @@
 import os
 import time
 from datetime import timedelta
-from jobqueue.worker.heartbeat import HEARTBEAT_SECONDS, keep_alive
+
 from jobqueue.db.connection import connect
 from jobqueue.worker.backoff import retry_delay
 from jobqueue.worker.claim import claim_next_job
+from jobqueue.worker.heartbeat import HEARTBEAT_SECONDS, keep_alive
 
 
 def execute(kind, payload):
