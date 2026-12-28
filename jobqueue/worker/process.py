@@ -1,7 +1,7 @@
 import os
 import time
 from datetime import timedelta
-
+from jobqueue.worker.heartbeat import HEARTBEAT_SECONDS, keep_alive
 from jobqueue.db.connection import connect
 from jobqueue.worker.backoff import retry_delay
 from jobqueue.worker.claim import claim_next_job
@@ -33,16 +33,17 @@ def fail_job(job_id, claim_token, attempts):
             (delay, job_id, claim_token),
         )
 
-
-def process_next_job():
+def process_next_job(heartbeat_seconds=HEARTBEAT_SECONDS):
     job = claim_next_job()
     if job is None:
         return False
     print(f"worker {os.getpid()} claimed job {job['id']}", flush=True)
     try:
-        execute(job["kind"], job["payload"])
+        with keep_alive(job["id"], job["claim_token"], heartbeat_seconds):
+            execute(job["kind"], job["payload"])
     except Exception:
         fail_job(job["id"], job["claim_token"], job["attempts"])
     else:
         finish_job(job["id"], "succeeded", job["claim_token"])
     return True
+
