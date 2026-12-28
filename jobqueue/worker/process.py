@@ -11,12 +11,12 @@ def execute(kind, payload):
         raise RuntimeError("Job asked to fail")
 
 
-def finish_job(job_id, status):
+def finish_job(job_id, status, claim_token):
     with connect() as conn:
         conn.execute(
             "UPDATE jobs SET status = %s, updated_at = now() "
-            "WHERE id = %s AND status = 'running'",
-            (status, job_id),
+            "WHERE id = %s AND status = 'running' AND claim_token = %s",
+            (status, job_id, claim_token),
         )
 
 
@@ -28,7 +28,7 @@ def process_next_job():
     try:
         execute(job["kind"], job["payload"])
     except Exception:
-        finish_job(job["id"], "failed")
+        finish_job(job["id"], "failed", job["claim_token"])
     else:
-        finish_job(job["id"], "succeeded")
+        finish_job(job["id"], "succeeded", job["claim_token"])
     return True
