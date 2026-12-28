@@ -1,7 +1,9 @@
 import os
 import time
+from datetime import timedelta
 
 from jobqueue.db.connection import connect
+from jobqueue.worker.backoff import retry_delay
 from jobqueue.worker.claim import claim_next_job
 
 
@@ -20,6 +22,18 @@ def finish_job(job_id, status, claim_token):
         )
 
 
+def fail_job(job_id, claim_token, attempts):
+    delay = timedelta(seconds=retry_delay(attempts))
+    with connect() as conn:
+        conn.execute(
+            "UPDATE jobs SET status = CASE "
+            "WHEN attempts < max_attempts THEN 'retrying' ELSE 'dead' END, "
+            "run_at = now() + %s, updated_at = now() "
+            "WHERE id = %s AND status = 'running' AND claim_token = %s",
+            (delay, job_id, claim_token),
+        )
+
+
 def process_next_job():
     job = claim_next_job()
     if job is None:
@@ -28,7 +42,7 @@ def process_next_job():
     try:
         execute(job["kind"], job["payload"])
     except Exception:
-        finish_job(job["id"], "failed", job["claim_token"])
+        fail_job(job["id"], job["claim_token"], job["attempts"])
     else:
         finish_job(job["id"], "succeeded", job["claim_token"])
     return True
