@@ -12,7 +12,7 @@ def claim_next_job():
             "WHERE id = ("
             "SELECT id FROM jobs "
             "WHERE status IN ('queued', 'retrying') AND run_at <= now() "
-            "ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED"
+            "ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED"
             ") "
             "RETURNING id, kind, payload, claim_token, attempts"
         ).fetchone()
