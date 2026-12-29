@@ -3,12 +3,13 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. Separate worker processes claim queued jobs and mark them `succeeded` or `failed`.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
 
-##  Design
+## Design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
 - Separate worker processes claim and run the jobs.
-- Users check progress with GET /jobs/{id}.
+- Users check progress with `GET /jobs/{id}`.
+- The API and workers communicate only through PostgreSQL.
 
 ## Planned tech
 Python, FastAPI, PostgreSQL, Redis, Docker.
@@ -150,20 +151,38 @@ The response has `items` and `next_cursor`. To get the next page, repeat the req
 
 ## Run a worker
 
-With the database running and `.env` loaded, start a worker from the project folder:
+With the database running, migrated and `.env` loaded, start a worker from the project folder:
 
 ```bash
 python -m jobqueue.worker.main
 ```
 
-A worker claims the oldest queued job, marks it `running`, runs it, and marks it `succeeded` or `failed`. You can run several workers at once. `FOR UPDATE SKIP LOCKED` stops two of them from claiming the same queued job.
+You can run several workers at once. A worker claims the job that has been due longest, using `FOR UPDATE SKIP LOCKED` so two workers do not claim the same waiting job.
+
+| Status | Meaning |
+|---|---|
+| `queued` | Waiting for its first run |
+| `running` | Claimed by a worker |
+| `succeeded` | Finished successfully |
+| `retrying` | Waiting to run again after a failure or a lost worker |
+| `dead` | All attempts used up; kept for inspection |
+
+`failed` is allowed by the database but not currently used.
+
+**Retries.** A job gets 3 attempts by default. After a failure it waits before the next one, using exponential backoff with jitter: a random delay between half the limit and the limit, where the limit starts at 10 seconds, doubles each time and is capped at 300 seconds.
+
+**Recovery.** A worker sends a heartbeat every 5 seconds while running a job. If a job has no heartbeat for 30 seconds, a worker moves it to `retrying`, or to `dead` if it has no attempts left. Workers check for this when they start and then about every 10 seconds, between jobs.
+
+**Delivery guarantee.** Delivery is at-least-once: a job can run more than once, for example if a worker dies after doing the work but before recording it. Real jobs must therefore be safe to repeat.
 
 On Ctrl+C or `SIGTERM`, a worker finishes its current job and then exits.
 
 Current limitations:
 
-- If a worker is killed or crashes during a job, the job stays `running`.
-- Failed jobs are not retried, and the failure reason is not stored.
+- The failure reason is not stored.
+- A heartbeat shows that the worker process is alive, not that the job is progressing.
+- Recovery waits while every worker is busy with a job.
+- A result rejected because the job was claimed again is not logged.
 - There is no handling for database outages.
 
 ## Run the tests
