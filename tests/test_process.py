@@ -22,7 +22,7 @@ def test_sleep_job_succeeds(login_headers):
     assert run_one(headers, "sleep") == "succeeded"
 
 
-def test_fail_job_is_marked_failed_and_not_run_again(login_headers):
+def test_failed_job_is_not_retried_immediately(login_headers):
     headers = login_headers("worker@example.com")
-    assert run_one(headers, "fail") == "failed"
+    assert run_one(headers, "fail") == "retrying"
     assert process_next_job() is False
