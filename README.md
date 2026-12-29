@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL.`POST /jobs` is rate limited per user using Redis. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. `POST /jobs` is rate limited per user using Redis. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
 
 ## Design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
