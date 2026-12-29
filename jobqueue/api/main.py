@@ -92,7 +92,7 @@ def read_current_user(user: Annotated[dict, Depends(get_current_user)]):
 @app.post("/jobs", status_code=201, responses={429: {"description": "Too many requests"}})
 def create_job(
     job: JobRequest,
-        user: Annotated[dict, Depends(limit_job_creation)],
+    user: Annotated[dict, Depends(limit_job_creation)],
     idempotency_key: Annotated[str | None, Header(min_length=1, max_length=255)] = None,
 ):
     payload = {"seconds": job.seconds}

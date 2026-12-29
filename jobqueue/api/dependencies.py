@@ -35,6 +35,7 @@ def get_current_user(
         raise unauthorized()
     return row
 
+
 JOB_RATE_CAPACITY = 10
 JOB_RATE_PER_SECOND = 1
 
