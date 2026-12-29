@@ -1,9 +1,11 @@
 from typing import Annotated
+import os
 
 import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from jobqueue.core.rate_limit import take_token
 from jobqueue.core.security import decode_access_token
 from jobqueue.db.connection import connect
 
@@ -32,3 +34,19 @@ def get_current_user(
     if row is None:
         raise unauthorized()
     return row
+
+
+JOB_RATE_CAPACITY = 10
+JOB_RATE_PER_SECOND = 1
+
+
+def limit_job_creation(user: Annotated[dict, Depends(get_current_user)]) -> dict:
+    key = f"ratelimit:{os.environ['POSTGRES_DB']}:jobs:{user['id']}"
+    allowed, retry_after = take_token(key, JOB_RATE_CAPACITY, JOB_RATE_PER_SECOND)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests",
+            headers={"Retry-After": str(retry_after)},
+        )
+    return user

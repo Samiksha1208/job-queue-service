@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jobqueue.api.main import app
+from jobqueue.core.redis_client import redis_client
 from jobqueue.db.connection import connect
 
 
@@ -12,6 +13,8 @@ def clean_test_database(monkeypatch):
         row = conn.execute("SELECT current_database() AS name").fetchone()
         assert row["name"].endswith("_test")
         conn.execute("TRUNCATE jobs, users RESTART IDENTITY")
+    for key in redis_client.scan_iter(f"ratelimit:{row['name']}:*"):
+        redis_client.delete(key)
 
 
 @pytest.fixture

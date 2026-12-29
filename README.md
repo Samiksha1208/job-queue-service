@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. `POST /jobs` is rate limited per user using Redis. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
 
 ## Design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -185,9 +185,30 @@ Current limitations:
 - A result rejected because the job was claimed again is not logged.
 - There is no handling for database outages.
 
+## Redis and rate limiting
+
+Redis holds the rate-limit buckets. Create the container once:
+
+```
+docker run -d --name jobqueue-redis -p 127.0.0.1:6379:6379 redis:8.12-alpine
+```
+
+After a reboot, start it with `docker start jobqueue-redis`.
+The tests need Redis running too.
+
+`POST /jobs` is limited per user with a token bucket: a burst of 10,
+refilling 1 token per second. Over the limit, the API returns 429 with a
+`Retry-After` header. A Lua script updates the bucket atomically.
+
+Limitations:
+- `/users` and `/login` are not limited.
+- Repeats with the same `Idempotency-Key` also use tokens.
+- Redis being unreachable is not handled yet.
+- Redis has no password and is for local use only.
+
 ## Run the tests
 
-The tests use a separate database, `jobqueue_test`, and **delete all jobs and users in it**. The database container must be running.
+The tests use a separate database, `jobqueue_test`, and **delete all jobs and users in it**. The database and Redis containers must be running.
 
 Create the test database once:
 

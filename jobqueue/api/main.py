@@ -5,13 +5,13 @@ from fastapi.responses import JSONResponse
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, EmailStr, Field
-from jobqueue.api.dependencies import get_current_user
 from jobqueue.core.security import (
     DUMMY_HASH,
     create_access_token,
     hash_password,
     verify_password,
 )
+from jobqueue.api.dependencies import get_current_user, limit_job_creation
 from jobqueue.db.connection import connect
 
 app = FastAPI(title="Job Queue Service", version="0.1.0")
@@ -89,10 +89,10 @@ def read_current_user(user: Annotated[dict, Depends(get_current_user)]):
     return user
 
 
-@app.post("/jobs", status_code=201)
+@app.post("/jobs", status_code=201, responses={429: {"description": "Too many requests"}})
 def create_job(
     job: JobRequest,
-    user: Annotated[dict, Depends(get_current_user)],
+    user: Annotated[dict, Depends(limit_job_creation)],
     idempotency_key: Annotated[str | None, Header(min_length=1, max_length=255)] = None,
 ):
     payload = {"seconds": job.seconds}
