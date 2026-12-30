@@ -18,9 +18,8 @@ class JsonFormatter(logging.Formatter):
             if hasattr(record, name):
                 entry[name] = getattr(record, name)
         if record.exc_info and record.exc_info[0] is not None:
-              entry["error_type"] = record.exc_info[0].__name__
+            entry["error_type"] = record.exc_info[0].__name__
         return json.dumps(entry)
-
 
 
 def configure_logging(stream=None):

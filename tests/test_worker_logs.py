@@ -74,8 +74,6 @@ def test_heartbeat_failure_logs_only_the_error_type(monkeypatch):
     assert "fake-secret" not in stream.getvalue()
 
 
-
-
 class FakeConnection:
     def __init__(self, row):
         self.row = row

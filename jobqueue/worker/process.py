@@ -52,7 +52,7 @@ def fail_job(job_id, claim_token, attempts):
         extra={"job_id": job_id, "status": row["status"]},
         exc_info=True,
     )
-    
+
 
 def process_next_job(heartbeat_seconds=HEARTBEAT_SECONDS):
     job = claim_next_job()

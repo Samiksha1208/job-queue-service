@@ -4,6 +4,7 @@ import logging
 
 from jobqueue.core.logs import JsonFormatter, configure_logging
 
+
 def test_log_line_is_json_with_only_allowed_fields():
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
@@ -21,7 +22,6 @@ def test_log_line_is_json_with_only_allowed_fields():
     assert line["job_id"] == 7
     assert "ts" in line
     assert "password" not in line
-
 
 
 def test_configure_logging_writes_info_once_even_if_called_twice():
