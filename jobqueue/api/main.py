@@ -11,9 +11,12 @@ from jobqueue.core.security import (
     hash_password,
     verify_password,
 )
+from jobqueue.core.logs import configure_logging
 from jobqueue.core.job_cache import cache_job, get_cached_job
 from jobqueue.api.dependencies import get_current_user, limit_job_creation
 from jobqueue.db.connection import connect
+
+configure_logging()
 
 app = FastAPI(title="Job Queue Service", version="0.1.0")
 

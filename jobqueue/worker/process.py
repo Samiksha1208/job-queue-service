@@ -1,4 +1,4 @@
-import os
+import logging
 import time
 from datetime import timedelta
 
@@ -7,6 +7,8 @@ from jobqueue.db.connection import connect
 from jobqueue.worker.backoff import retry_delay
 from jobqueue.worker.claim import claim_next_job
 from jobqueue.worker.heartbeat import HEARTBEAT_SECONDS, keep_alive
+
+logger = logging.getLogger(__name__)
 
 
 def execute(kind, payload):
@@ -23,8 +25,11 @@ def finish_job(job_id, status, claim_token):
             "RETURNING user_id",
             (status, job_id, claim_token),
         ).fetchone()
-    if row is not None:
-        invalidate_job(row["user_id"], job_id)
+    if row is None:
+        logger.warning("stale_result_ignored", extra={"job_id": job_id})
+        return
+    invalidate_job(row["user_id"], job_id)
+    logger.info("job_finished", extra={"job_id": job_id, "status": status})
 
 
 def fail_job(job_id, claim_token, attempts):
@@ -35,18 +40,28 @@ def fail_job(job_id, claim_token, attempts):
             "WHEN attempts < max_attempts THEN 'retrying' ELSE 'dead' END, "
             "run_at = now() + %s, updated_at = now() "
             "WHERE id = %s AND status = 'running' AND claim_token = %s "
-            "RETURNING user_id",
+            "RETURNING user_id, status",
             (delay, job_id, claim_token),
         ).fetchone()
-    if row is not None:
-        invalidate_job(row["user_id"], job_id)
+    if row is None:
+        logger.warning("stale_result_ignored", extra={"job_id": job_id})
+        return
+    invalidate_job(row["user_id"], job_id)
+    logger.warning(
+        "job_failed",
+        extra={"job_id": job_id, "status": row["status"]},
+        exc_info=True,
+    )
 
 
 def process_next_job(heartbeat_seconds=HEARTBEAT_SECONDS):
     job = claim_next_job()
     if job is None:
         return False
-    print(f"worker {os.getpid()} claimed job {job['id']}", flush=True)
+    logger.info(
+        "job_claimed",
+        extra={"job_id": job["id"], "attempts": job["attempts"]},
+    )
     try:
         with keep_alive(job["id"], job["claim_token"], heartbeat_seconds):
             execute(job["kind"], job["payload"])

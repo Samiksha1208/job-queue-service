@@ -3,7 +3,7 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. `POST /jobs` is rate limited per user using Redis. Job status reads are cached in Redis. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. `POST /jobs` is rate limited per user using Redis. Job status reads are cached in Redis. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding. The API and workers write their own log messages as JSON.
 
 ## Design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
@@ -182,7 +182,6 @@ Current limitations:
 - The failure reason is not stored.
 - A heartbeat shows that the worker process is alive, not that the job is progressing.
 - Recovery waits while every worker is busy with a job.
-- A result rejected because the job was claimed again is not logged.
 - There is no handling for database outages.
 
 ## Redis: rate limiting and caching
@@ -204,7 +203,7 @@ with a `Retry-After` header. A Lua script updates the bucket atomically.
 Workers delete the cached entry after committing a status change.
 
 **If Redis is unreachable.** Job creation is allowed without rate limiting,
-reads go to PostgreSQL, and the errors are printed.
+reads go to PostgreSQL, and warnings are logged.
 
 Limitations:
 - `/users` and `/login` are not limited.
@@ -212,6 +211,31 @@ Limitations:
 - A cached status can be stale for up to 30 seconds, because of a race or a failed delete.
 - A hanging Redis, as opposed to a refused connection, has not been tested.
 - Redis has no password and is for local use only.
+
+## Logs
+
+The API and the workers write their own log messages to stderr, one JSON
+object per line. Every line has `ts` (UTC), `level`, `logger`, `event` and
+`pid`.
+
+| Event | Extra fields |
+| --- | --- |
+| `worker_started`, `worker_stopped` | none |
+| `job_claimed` | `job_id`, `attempts` |
+| `job_finished` | `job_id`, `status` |
+| `job_failed` | `job_id`, `status`, `error_type` |
+| `stale_result_ignored`, `stale_job_recovered` | `job_id` |
+| `heartbeat_failed` | `job_id`, `error_type` |
+| `cache_read_failed`, `cache_write_failed`, `cache_invalidation_failed` | `job_id`, `user_id`, `error_type` |
+| `rate_limiter_unavailable` | `user_id`, `error_type` |
+
+Limitations:
+
+- Uvicorn's own request lines and uncaught tracebacks are still plain text.
+- Only the error type is logged, not the message or traceback.
+- Repeated failures are not rate limited, so an outage can flood the logs.
+- There is no request ID, and logs are not collected or stored centrally.
+- After Ctrl+C, the worker logs nothing until any current job has finished.
 
 ## Run the tests
 
