@@ -3,13 +3,13 @@
 A reliable background job queue with a REST API, built from scratch to learn backend engineering.
 
 ## Status
-Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. `POST /jobs` is rate limited per user using Redis. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
+Work in progress. The API has `GET /health`, `POST /users`, `POST /login`, `GET /users/me`, `POST /jobs`, `GET /jobs` and `GET /jobs/{id}`. Users can register and log in. The job endpoints require a token, and users can see only their own jobs. Users and jobs are stored in PostgreSQL. `POST /jobs` is rate limited per user using Redis.Job status reads are cached in Redis. Separate worker processes run the jobs, retry failures and recover jobs from workers that stop responding.
 
 ## Design
 - The API stores each job in PostgreSQL and replies immediately with a job ID.
 - Separate worker processes claim and run the jobs.
 - Users check progress with `GET /jobs/{id}`.
-- The API and workers communicate only through PostgreSQL.
+- The API and workers never call each other. PostgreSQL is the source of truth for jobs. Redis holds only disposable data: rate limits and cached job status.
 
 ## Planned tech
 Python, FastAPI, PostgreSQL, Redis, Docker.
@@ -185,9 +185,9 @@ Current limitations:
 - A result rejected because the job was claimed again is not logged.
 - There is no handling for database outages.
 
-## Redis and rate limiting
+## Redis: rate limiting and caching
 
-Redis holds the rate-limit buckets. Create the container once:
+Redis holds the rate-limit buckets and cached job status. Create the container once:
 
 ```
 docker run -d --name jobqueue-redis -p 127.0.0.1:6379:6379 redis:8.12-alpine
@@ -196,14 +196,21 @@ docker run -d --name jobqueue-redis -p 127.0.0.1:6379:6379 redis:8.12-alpine
 After a reboot, start it with `docker start jobqueue-redis`.
 The tests need Redis running too.
 
-`POST /jobs` is limited per user with a token bucket: a burst of 10,
-refilling 1 token per second. Over the limit, the API returns 429 with a
-`Retry-After` header. A Lua script updates the bucket atomically.
+**Rate limiting.** `POST /jobs` is limited per user with a token bucket: a
+burst of 10, refilling 1 token per second. Over the limit, the API returns 429
+with a `Retry-After` header. A Lua script updates the bucket atomically.
+
+**Caching.** `GET /jobs/{id}` results are cached per user for up to 30 seconds.
+Workers delete the cached entry after committing a status change.
+
+**If Redis is unreachable.** Job creation is allowed without rate limiting,
+reads go to PostgreSQL, and the errors are printed.
 
 Limitations:
 - `/users` and `/login` are not limited.
 - Repeats with the same `Idempotency-Key` also use tokens.
-- Redis being unreachable is not handled yet.
+- A cached status can be stale for up to 30 seconds, because of a race or a failed delete.
+- A hanging Redis, as opposed to a refused connection, has not been tested.
 - Redis has no password and is for local use only.
 
 ## Run the tests
