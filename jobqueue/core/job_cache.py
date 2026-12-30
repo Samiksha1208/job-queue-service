@@ -12,13 +12,21 @@ def job_cache_key(user_id, job_id) -> str:
 
 
 def get_cached_job(user_id, job_id) -> dict | None:
-    value = redis_client.get(job_cache_key(user_id, job_id))
+    try:
+        value = redis_client.get(job_cache_key(user_id, job_id))
+    except RedisError as error:
+        print(f"cache read failed for job {job_id}: {error}", flush=True)
+        return None
     return None if value is None else json.loads(value)
 
 
 def cache_job(user_id, job_id, job: dict) -> None:
     key = job_cache_key(user_id, job_id)
-    redis_client.set(key, json.dumps(job), ex=CACHE_TTL_SECONDS)
+    try:
+        redis_client.set(key, json.dumps(job), ex=CACHE_TTL_SECONDS)
+    except RedisError as error:
+        print(f"cache write failed for job {job_id}: {error}", flush=True)
+
 
 def invalidate_job(user_id, job_id) -> None:
     try:
