@@ -1,5 +1,6 @@
 from typing import Annotated
 import os
+import logging
 
 import jwt
 from fastapi import Depends, HTTPException
@@ -10,6 +11,8 @@ from jobqueue.core.security import decode_access_token
 from jobqueue.db.connection import connect
 
 from redis.exceptions import RedisError
+
+logger = logging.getLogger(__name__)
 
 bearer = HTTPBearer()
 
@@ -46,8 +49,12 @@ def limit_job_creation(user: Annotated[dict, Depends(get_current_user)]) -> dict
     key = f"ratelimit:{os.environ['POSTGRES_DB']}:jobs:{user['id']}"
     try:
         allowed, retry_after = take_token(key, JOB_RATE_CAPACITY, JOB_RATE_PER_SECOND)
-    except RedisError as error:
-        print(f"rate limiter unavailable, allowing request: {error}", flush=True)
+    except RedisError:
+        logger.warning(
+            "rate_limiter_unavailable",
+            extra={"user_id": user["id"]},
+            exc_info=True,
+        )
         return user
     if not allowed:
         raise HTTPException(
