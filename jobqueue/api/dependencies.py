@@ -9,6 +9,8 @@ from jobqueue.core.rate_limit import take_token
 from jobqueue.core.security import decode_access_token
 from jobqueue.db.connection import connect
 
+from redis.exceptions import RedisError
+
 bearer = HTTPBearer()
 
 
@@ -42,7 +44,11 @@ JOB_RATE_PER_SECOND = 1
 
 def limit_job_creation(user: Annotated[dict, Depends(get_current_user)]) -> dict:
     key = f"ratelimit:{os.environ['POSTGRES_DB']}:jobs:{user['id']}"
-    allowed, retry_after = take_token(key, JOB_RATE_CAPACITY, JOB_RATE_PER_SECOND)
+    try:
+        allowed, retry_after = take_token(key, JOB_RATE_CAPACITY, JOB_RATE_PER_SECOND)
+    except RedisError as error:
+        print(f"rate limiter unavailable, allowing request: {error}", flush=True)
+        return user
     if not allowed:
         raise HTTPException(
             status_code=429,

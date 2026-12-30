@@ -11,6 +11,7 @@ from jobqueue.core.security import (
     hash_password,
     verify_password,
 )
+from jobqueue.core.job_cache import cache_job, get_cached_job
 from jobqueue.api.dependencies import get_current_user, limit_job_creation
 from jobqueue.db.connection import connect
 
@@ -143,6 +144,9 @@ def list_jobs(
 
 @app.get("/jobs/{job_id}")
 def get_job(job_id: int, user: Annotated[dict, Depends(get_current_user)]):
+    cached = get_cached_job(user["id"], job_id)
+    if cached is not None:
+        return cached
     with connect() as conn:
         row = conn.execute(
             "SELECT id, status, kind, payload FROM jobs "
@@ -151,5 +155,8 @@ def get_job(job_id: int, user: Annotated[dict, Depends(get_current_user)]):
         ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    return to_response(row)
+    job = to_response(row)
+    cache_job(user["id"], job_id, job)
+    return job
+
 

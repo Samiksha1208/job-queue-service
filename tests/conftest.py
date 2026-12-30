@@ -13,8 +13,9 @@ def clean_test_database(monkeypatch):
         row = conn.execute("SELECT current_database() AS name").fetchone()
         assert row["name"].endswith("_test")
         conn.execute("TRUNCATE jobs, users RESTART IDENTITY")
-    for key in redis_client.scan_iter(f"ratelimit:{row['name']}:*"):
-        redis_client.delete(key)
+    for prefix in ("ratelimit", "jobcache"):
+        for key in redis_client.scan_iter(f"{prefix}:{row['name']}:*"):
+            redis_client.delete(key)
 
 
 @pytest.fixture
