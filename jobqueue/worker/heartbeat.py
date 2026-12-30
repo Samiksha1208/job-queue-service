@@ -1,9 +1,12 @@
+import logging
 import threading
 from contextlib import contextmanager
 
 from jobqueue.db.connection import connect
 
 HEARTBEAT_SECONDS = 5.0
+
+logger = logging.getLogger(__name__)
 
 
 def send_heartbeat(job_id, claim_token):
@@ -24,10 +27,11 @@ def keep_alive(job_id, claim_token, interval=HEARTBEAT_SECONDS):
         while not done.wait(interval):
             try:
                 send_heartbeat(job_id, claim_token)
-            except Exception as error:
-                print(
-                    f"heartbeat failed for job {job_id}: {type(error).__name__}",
-                    flush=True,
+            except Exception:
+                logger.warning(
+                    "heartbeat_failed",
+                    extra={"job_id": job_id},
+                    exc_info=True,
                 )
 
     thread = threading.Thread(target=beat, daemon=True)

@@ -1,4 +1,4 @@
-import os
+import logging
 import time
 from datetime import timedelta
 
@@ -7,6 +7,8 @@ from jobqueue.db.connection import connect
 from jobqueue.worker.backoff import retry_delay
 from jobqueue.worker.claim import claim_next_job
 from jobqueue.worker.heartbeat import HEARTBEAT_SECONDS, keep_alive
+
+logger = logging.getLogger(__name__)
 
 
 def execute(kind, payload):
@@ -46,7 +48,10 @@ def process_next_job(heartbeat_seconds=HEARTBEAT_SECONDS):
     job = claim_next_job()
     if job is None:
         return False
-    print(f"worker {os.getpid()} claimed job {job['id']}", flush=True)
+    logger.info(
+        "job_claimed",
+        extra={"job_id": job["id"], "attempts": job["attempts"]},
+    )
     try:
         with keep_alive(job["id"], job["claim_token"], heartbeat_seconds):
             execute(job["kind"], job["payload"])
