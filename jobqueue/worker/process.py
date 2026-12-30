@@ -2,6 +2,7 @@ import os
 import time
 from datetime import timedelta
 
+from jobqueue.core.job_cache import invalidate_job
 from jobqueue.db.connection import connect
 from jobqueue.worker.backoff import retry_delay
 from jobqueue.worker.claim import claim_next_job
@@ -16,23 +17,30 @@ def execute(kind, payload):
 
 def finish_job(job_id, status, claim_token):
     with connect() as conn:
-        conn.execute(
+        row = conn.execute(
             "UPDATE jobs SET status = %s, updated_at = now() "
-            "WHERE id = %s AND status = 'running' AND claim_token = %s",
+            "WHERE id = %s AND status = 'running' AND claim_token = %s "
+            "RETURNING user_id",
             (status, job_id, claim_token),
-        )
+        ).fetchone()
+    if row is not None:
+        invalidate_job(row["user_id"], job_id)
 
 
 def fail_job(job_id, claim_token, attempts):
     delay = timedelta(seconds=retry_delay(attempts))
     with connect() as conn:
-        conn.execute(
+        row = conn.execute(
             "UPDATE jobs SET status = CASE "
             "WHEN attempts < max_attempts THEN 'retrying' ELSE 'dead' END, "
             "run_at = now() + %s, updated_at = now() "
-            "WHERE id = %s AND status = 'running' AND claim_token = %s",
+            "WHERE id = %s AND status = 'running' AND claim_token = %s "
+            "RETURNING user_id",
             (delay, job_id, claim_token),
-        )
+        ).fetchone()
+    if row is not None:
+        invalidate_job(row["user_id"], job_id)
+
 
 def process_next_job(heartbeat_seconds=HEARTBEAT_SECONDS):
     job = claim_next_job()
@@ -47,4 +55,3 @@ def process_next_job(heartbeat_seconds=HEARTBEAT_SECONDS):
     else:
         finish_job(job["id"], "succeeded", job["claim_token"])
     return True
-
