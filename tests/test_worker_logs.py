@@ -72,3 +72,70 @@ def test_heartbeat_failure_logs_only_the_error_type(monkeypatch):
     assert line["job_id"] == 1
     assert line["error_type"] == "RuntimeError"
     assert "fake-secret" not in stream.getvalue()
+
+
+
+
+class FakeConnection:
+    def __init__(self, row):
+        self.row = row
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def execute(self, sql, params):
+        return self
+
+    def fetchone(self):
+        return self.row
+
+
+def fake_database(monkeypatch, row):
+    monkeypatch.setattr(process, "connect", lambda: FakeConnection(row))
+    monkeypatch.setattr(process, "invalidate_job", lambda *args: None)
+
+
+def test_finished_job_is_logged(monkeypatch):
+    fake_database(monkeypatch, {"user_id": 1})
+    with captured_logs("jobqueue.worker.process") as stream:
+        process.finish_job(5, "succeeded", "t")
+
+    line = first_line(stream)
+    assert line["event"] == "job_finished"
+    assert line["status"] == "succeeded"
+
+
+def test_stale_result_is_logged(monkeypatch):
+    fake_database(monkeypatch, None)
+    with captured_logs("jobqueue.worker.process") as stream:
+        process.finish_job(5, "succeeded", "t")
+
+    line = first_line(stream)
+    assert line["event"] == "stale_result_ignored"
+    assert line["level"] == "WARNING"
+
+
+def test_failed_job_logs_status_and_error_type(monkeypatch):
+    fake_database(monkeypatch, {"user_id": 1, "status": "retrying"})
+    with captured_logs("jobqueue.worker.process") as stream:
+        try:
+            raise RuntimeError("fake-secret")
+        except RuntimeError:
+            process.fail_job(5, "t", 1)
+
+    line = first_line(stream)
+    assert line["event"] == "job_failed"
+    assert line["status"] == "retrying"
+    assert line["error_type"] == "RuntimeError"
+    assert "fake-secret" not in stream.getvalue()
+
+
+def test_formatter_handles_missing_exception():
+    record = logging.LogRecord(
+        "x", logging.WARNING, __file__, 1, "event", (), (None, None, None)
+    )
+    line = json.loads(JsonFormatter().format(record))
+    assert "error_type" not in line

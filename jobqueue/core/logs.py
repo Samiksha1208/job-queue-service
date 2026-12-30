@@ -17,8 +17,8 @@ class JsonFormatter(logging.Formatter):
         for name in ALLOWED_FIELDS:
             if hasattr(record, name):
                 entry[name] = getattr(record, name)
-        if record.exc_info:
-            entry["error_type"] = record.exc_info[0].__name__
+        if record.exc_info and record.exc_info[0] is not None:
+              entry["error_type"] = record.exc_info[0].__name__
         return json.dumps(entry)
 
 
