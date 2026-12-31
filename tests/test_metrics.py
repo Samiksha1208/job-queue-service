@@ -2,6 +2,9 @@ from fastapi.testclient import TestClient
 from prometheus_client import REGISTRY
 
 from jobqueue.api.main import app
+from psycopg import OperationalError
+
+from jobqueue.api import main as api_main
 
 client = TestClient(app)
 
@@ -43,3 +46,17 @@ def test_job_counts_come_from_the_database(login_headers):
     client.post("/jobs", json={"kind": "sleep", "seconds": 0}, headers=headers)
 
     assert queued_jobs() == 1
+
+
+def test_metrics_survive_a_database_outage(monkeypatch):
+    client.get("/metrics")
+
+    def broken():
+        raise OperationalError("fake-secret")
+
+    monkeypatch.setattr(api_main, "connect", broken)
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "jobqueue_jobs{" not in response.text
+    assert "python_info" in response.text

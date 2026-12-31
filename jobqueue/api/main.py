@@ -16,9 +16,13 @@ from jobqueue.core.job_cache import cache_job, get_cached_job
 from jobqueue.api.dependencies import get_current_user, limit_job_creation
 from jobqueue.db.connection import connect
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from jobqueue.core.metrics import JOBS_SUBMITTED, set_job_counts
+from jobqueue.core.metrics import JOBS_SUBMITTED, clear_job_counts, set_job_counts
+import logging
+from psycopg import OperationalError
 
 configure_logging()
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Job Queue Service", version="0.1.0")
 
@@ -59,11 +63,16 @@ async def health():
 
 @app.get("/metrics", include_in_schema=False)
 def metrics():
-    with connect() as conn:
-        rows = conn.execute(
-            "SELECT status, count(*) FROM jobs GROUP BY status"
-        ).fetchall()
-    set_job_counts(rows)
+    try:
+        with connect() as conn:
+            rows = conn.execute(
+                "SELECT status, count(*) FROM jobs GROUP BY status"
+            ).fetchall()
+    except OperationalError:
+        logger.warning("job_counts_unavailable", exc_info=True)
+        clear_job_counts()
+    else:
+        set_job_counts(rows)
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
