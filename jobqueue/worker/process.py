@@ -7,6 +7,7 @@ from jobqueue.db.connection import connect
 from jobqueue.worker.backoff import retry_delay
 from jobqueue.worker.claim import claim_next_job
 from jobqueue.worker.heartbeat import HEARTBEAT_SECONDS, keep_alive
+from jobqueue.worker.metrics import JOBS_PROCESSED
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +27,11 @@ def finish_job(job_id, status, claim_token):
             (status, job_id, claim_token),
         ).fetchone()
     if row is None:
+        JOBS_PROCESSED.labels(outcome="stale").inc()
         logger.warning("stale_result_ignored", extra={"job_id": job_id})
         return
     invalidate_job(row["user_id"], job_id)
+    JOBS_PROCESSED.labels(outcome=status).inc()
     logger.info("job_finished", extra={"job_id": job_id, "status": status})
 
 
@@ -44,9 +47,11 @@ def fail_job(job_id, claim_token, attempts):
             (delay, job_id, claim_token),
         ).fetchone()
     if row is None:
+        JOBS_PROCESSED.labels(outcome="stale").inc()
         logger.warning("stale_result_ignored", extra={"job_id": job_id})
         return
     invalidate_job(row["user_id"], job_id)
+    JOBS_PROCESSED.labels(outcome=row["status"]).inc()
     logger.warning(
         "job_failed",
         extra={"job_id": job_id, "status": row["status"]},
