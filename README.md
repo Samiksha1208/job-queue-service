@@ -228,6 +228,7 @@ object per line. Every line has `ts` (UTC), `level`, `logger`, `event` and
 | `heartbeat_failed` | `job_id`, `error_type` |
 | `cache_read_failed`, `cache_write_failed`, `cache_invalidation_failed` | `job_id`, `user_id`, `error_type` |
 | `rate_limiter_unavailable` | `user_id`, `error_type` |
+| `job_counts_unavailable` | `error_type` |
 
 Limitations:
 
@@ -236,6 +237,26 @@ Limitations:
 - Repeated failures are not rate limited, so an outage can flood the logs.
 - There is no request ID, and logs are not collected or stored centrally.
 - After Ctrl+C, the worker logs nothing until any current job has finished.
+
+## Metrics
+
+The API exposes Prometheus metrics at `GET /metrics`.
+
+| Metric | Meaning |
+| --- | --- |
+| `jobqueue_jobs_submitted_total` | Jobs newly created, by `kind` |
+| `jobqueue_jobs` | Jobs in PostgreSQL, by `status` |
+
+If PostgreSQL cannot be reached, the job counts are left out and the other
+metrics are still served.
+
+Limitations:
+
+- Worker processes do not expose metrics yet.
+- The endpoint has no authentication and must not be public.
+- Counters reset when the API restarts.
+- The job count query runs on every request and its cost is not measured.
+- A database that hangs, instead of refusing connections, is not tested.
 
 ## Run the tests
 

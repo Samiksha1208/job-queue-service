@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from fastapi import FastAPI, HTTPException, Request,Depends,Header,Query
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, EmailStr, Field
@@ -15,8 +15,14 @@ from jobqueue.core.logs import configure_logging
 from jobqueue.core.job_cache import cache_job, get_cached_job
 from jobqueue.api.dependencies import get_current_user, limit_job_creation
 from jobqueue.db.connection import connect
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from jobqueue.core.metrics import JOBS_SUBMITTED, clear_job_counts, set_job_counts
+import logging
+from psycopg import OperationalError
 
 configure_logging()
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Job Queue Service", version="0.1.0")
 
@@ -53,6 +59,21 @@ def to_response(row: dict) -> dict:
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    try:
+        with connect() as conn:
+            rows = conn.execute(
+                "SELECT status, count(*) FROM jobs GROUP BY status"
+            ).fetchall()
+    except OperationalError:
+        logger.warning("job_counts_unavailable", exc_info=True)
+        clear_job_counts()
+    else:
+        set_job_counts(rows)
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.post("/users", status_code=201)
@@ -120,6 +141,8 @@ def create_job(
                 status_code=422,
                 detail="Idempotency-Key was already used with a different request",
             )
+        else:
+            JOBS_SUBMITTED.labels(kind=job.kind).inc()
     return to_response(row)
 
 
@@ -161,5 +184,3 @@ def get_job(job_id: int, user: Annotated[dict, Depends(get_current_user)]):
     job = to_response(row)
     cache_job(user["id"], job_id, job)
     return job
-
-
