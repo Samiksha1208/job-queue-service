@@ -1,8 +1,9 @@
 import logging
+import os
 import signal
 import time
+
 from prometheus_client import start_http_server
-import os
 
 from jobqueue.core.logs import configure_logging
 from jobqueue.worker.process import process_next_job

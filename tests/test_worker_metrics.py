@@ -3,6 +3,7 @@ from prometheus_client import REGISTRY
 from jobqueue.worker import process
 from jobqueue.worker import main as worker_main
 
+
 class FakeConnection:
     def __init__(self, row):
         self.row = row
