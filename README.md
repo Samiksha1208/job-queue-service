@@ -220,7 +220,7 @@ object per line. Every line has `ts` (UTC), `level`, `logger`, `event` and
 
 | Event | Extra fields |
 | --- | --- |
-| `worker_started`, `worker_stopped` | none |
+| `worker_started`, `worker_stopped`, `metrics_server_started` | none |
 | `job_claimed` | `job_id`, `attempts` |
 | `job_finished` | `job_id`, `status` |
 | `job_failed` | `job_id`, `status`, `error_type` |
@@ -240,22 +240,30 @@ Limitations:
 
 ## Metrics
 
-The API exposes Prometheus metrics at `GET /metrics`.
+The API exposes Prometheus metrics at `GET /metrics`. A worker serves its own
+when `WORKER_METRICS_PORT` is set, on `127.0.0.1` only:
 
-| Metric | Meaning |
-| --- | --- |
-| `jobqueue_jobs_submitted_total` | Jobs newly created, by `kind` |
-| `jobqueue_jobs` | Jobs in PostgreSQL, by `status` |
+```bash
+WORKER_METRICS_PORT=9101 python -m jobqueue.worker.main
+```
 
-If PostgreSQL cannot be reached, the job counts are left out and the other
-metrics are still served.
+Give each worker a different port.
+
+| Metric | Source | Meaning |
+| --- | --- | --- |
+| `jobqueue_jobs_submitted_total` | API | Jobs newly created, by `kind` |
+| `jobqueue_jobs` | API | Jobs in PostgreSQL, by `status` |
+| `jobqueue_jobs_processed_total` | Worker | Results handled, by `outcome` |
+
+If PostgreSQL cannot be reached, the API leaves out the job counts and still
+serves its other metrics.
 
 Limitations:
 
-- Worker processes do not expose metrics yet.
-- The endpoint has no authentication and must not be public.
-- Counters reset when the API restarts.
-- The job count query runs on every request and its cost is not measured.
+- The endpoints have no authentication and must not be public.
+- Counters reset when a process restarts.
+- Jobs moved by stale-job recovery are not counted in `jobqueue_jobs_processed_total`.
+- The job count query runs on every API scrape and its cost is not measured.
 - A database that hangs, instead of refusing connections, is not tested.
 
 ## Run the tests
