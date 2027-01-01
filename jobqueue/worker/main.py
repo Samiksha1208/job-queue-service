@@ -1,6 +1,8 @@
 import logging
 import signal
 import time
+from prometheus_client import start_http_server
+import os
 
 from jobqueue.core.logs import configure_logging
 from jobqueue.worker.process import process_next_job
@@ -28,8 +30,17 @@ def run(should_stop, idle_seconds=1.0, recovery_seconds=10.0):
             time.sleep(idle_seconds)
 
 
+def start_metrics_server():
+    port = os.environ.get("WORKER_METRICS_PORT")
+    if port is None:
+        return
+    start_http_server(int(port), addr="127.0.0.1")
+    logger.info("metrics_server_started")
+
+
 def main():
     configure_logging()
+    start_metrics_server()
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
     logger.info("worker_started")

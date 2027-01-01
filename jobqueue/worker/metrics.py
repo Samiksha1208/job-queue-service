@@ -5,3 +5,7 @@ JOBS_PROCESSED = Counter(
     "Job results handled by this worker",
     ["outcome"],
 )
+
+
+for outcome in ("succeeded", "retrying", "dead", "stale"):
+    JOBS_PROCESSED.labels(outcome=outcome)

@@ -1,7 +1,7 @@
 from prometheus_client import REGISTRY
 
 from jobqueue.worker import process
-
+from jobqueue.worker import main as worker_main
 
 class FakeConnection:
     def __init__(self, row):
@@ -57,3 +57,31 @@ def test_stale_result_is_counted(monkeypatch):
     process.finish_job(5, "succeeded", "t")
 
     assert processed("stale") == before + 1
+
+
+def fake_server(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        worker_main,
+        "start_http_server",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+    return calls
+
+
+def test_metrics_server_is_off_without_a_port(monkeypatch):
+    monkeypatch.delenv("WORKER_METRICS_PORT", raising=False)
+    calls = fake_server(monkeypatch)
+
+    worker_main.start_metrics_server()
+
+    assert calls == []
+
+
+def test_metrics_server_listens_only_locally(monkeypatch):
+    monkeypatch.setenv("WORKER_METRICS_PORT", "9101")
+    calls = fake_server(monkeypatch)
+
+    worker_main.start_metrics_server()
+
+    assert calls == [((9101,), {"addr": "127.0.0.1"})]
