@@ -266,6 +266,37 @@ Limitations:
 - The job count query runs on every API scrape and its cost is not measured.
 - A database that hangs, instead of refusing connections, is not tested.
 
+### Run Prometheus
+
+Prometheus collects the metrics every 5 seconds and keeps their history. Its
+targets are listed in `monitoring/prometheus.yml`: the API on port 8000 and
+workers on ports 9101 and 9102.
+
+Create the container once, from the project folder:
+
+```bash
+docker run -d --name jobqueue-prometheus --network host \
+  -v "$PWD/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+  -v jobqueue_promdata:/prometheus \
+  prom/prometheus:v3.13.7 \
+  --config.file=/etc/prometheus/prometheus.yml \
+  --storage.tsdb.path=/prometheus \
+  --web.listen-address=127.0.0.1:9090
+```
+
+Open http://127.0.0.1:9090/targets. A target is DOWN when nothing is listening
+on its port. The query `up` shows 1 or 0 for each target.
+
+After a reboot, start it with `docker start jobqueue-prometheus`. History is
+kept in the volume `jobqueue_promdata`, for 15 days by default.
+
+Limitations:
+
+- This setup uses host networking and was run only with Docker Engine on Linux.
+- The container can reach every service listening on this machine.
+- No login is configured, so keep it listening on `127.0.0.1`.
+- No alerts are configured.
+
 ## Run the tests
 
 The tests use a separate database, `jobqueue_test`, and **delete all jobs and users in it**. The database and Redis containers must be running.
